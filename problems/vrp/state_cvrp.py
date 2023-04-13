@@ -20,7 +20,7 @@ class StateCVRP(NamedTuple):
     # If this state contains multiple copies (i.e. beam search) for the same instance, then for memory efficiency
     # the coords and demands tensors are not kept multiple times, so we need to use the ids to index the correct rows.
     ids: torch.Tensor  # Keeps track of original fixed data index of rows
-
+    nearest_depot: torch.Tensor #Nearest depot for earch node
     # State
     prev_a: torch.Tensor
     used_capacity: torch.Tensor
@@ -63,10 +63,10 @@ class StateCVRP(NamedTuple):
         depot = input['depot']
         loc = input['loc']
         demand = input['demand']
-       
         batch_size, n_loc, _ = loc.size()
         return StateCVRP(
-            coords=torch.cat((depot, loc), -2),
+            coords = torch.cat((depot, loc), -2),
+            nearest_depot = StateCVRP.calc_nearest_depot(torch.cat((depot, loc), -2), StateCVRP.n_depot),
             demand=demand,
             ids=torch.arange(batch_size, dtype=torch.int64, device=loc.device)[:, None],  # Add steps dimension
             prev_a=torch.zeros(batch_size, 1, dtype=torch.long, device=loc.device),
@@ -74,7 +74,7 @@ class StateCVRP(NamedTuple):
             visited_=(  # Visited as mask is easier to understand, as long more memory efficient
                 # Keep visited_ with depot so we can scatter efficiently
                 torch.zeros(
-                    batch_size, 1, n_loc + 1,
+                    batch_size, 1, n_loc + depot.size(1),
                     dtype=torch.uint8, device=loc.device
                 )
                 if visited_dtype == torch.uint8
@@ -92,7 +92,6 @@ class StateCVRP(NamedTuple):
         return self.lengths + (self.coords[self.ids, 0, :] - self.cur_coord).norm(p=2, dim=-1)
 
     def update(self, selected):
-        print('update of state cvrp')
         assert self.i.size(0) == 1, "Can only update if state represents single step"
 
         # Update the state
@@ -107,6 +106,8 @@ class StateCVRP(NamedTuple):
         if self.visited_.dtype == torch.uint8:
             # Note: here we do not subtract one as we have to scatter so the first column allows scattering depot
             # Add one dimension since we write a single value
+            print('prev size',prev_a[:, :, None].size())
+            print('self.visited_',self.visited_.size())
             visited_ = self.visited_.scatter(-1, prev_a[:, :, None], 1)
         else:
             # This works, will not set anything if prev_a -1 == -1 (depot)
@@ -133,34 +134,33 @@ class StateCVRP(NamedTuple):
         Forbids to visit depot twice in a row, unless all nodes have been visited
         :return:
         """
-        print('get mask of state cvrp')
-        self.calc_nearest_depot()
-        print('self.calc_nearest_depot() done')
+        print('self.visited_',self.visited_.size())
         if self.visited_.dtype == torch.uint8:
             visited_loc = self.visited_[:, :, 1:]
         else:
             visited_loc = mask_long2bool(self.visited_, n=self.demand.size(-1))
 
         # For demand steps_dim is inserted by indexing with id, for used_capacity insert node dim for broadcasting
-        #exceeds_cap= (self.demand[self.ids, :] + self.used_capacity[:, :, None] > self.VEHICLE_CAPACITY)
         energ = self.e_S()
         exceeds_cap= ((energ + self.used_capacity[:, :, None]) > self.VEHICLE_CAPACITY)
         # Nodes that cannot be visited are already visited or too much demand to be served now
+        print('exceeds_cap', exceeds_cap.size())
+        print('visited_loc',visited_loc.size())
         mask_loc = visited_loc.to(exceeds_cap.dtype) | exceeds_cap # energy constraint 
         # Cannot visit the depot if just visited and still unserved nodes
-        mask_depot = (self.prev_a == 0) & ((mask_loc == 0).int().sum(-1) > 0)
-        #print('mask:',torch.cat((mask_depot[:, :, None], mask_loc), -1))
-        return torch.cat((mask_depot[:, :, None], mask_loc), -1)
+        mask_depot = ((self.prev_a < self.n_depot) & ((mask_loc == 0).int().sum(-1) > 0)).repeat(1,self.n_depot)
+        return torch.cat((mask_depot[:, None, :], mask_loc), -1)
 
     def construct_solutions(self, actions):
         return actions
  
     def e_S(self):
-        dist = torch.zeros(self.coords.size(0), 1, self.coords.size(1)-1)
+        dist = torch.zeros(self.coords.size(0), 1, self.coords.size(1)- self.n_depot)
         for i in range(self.coords.size(0)):
-            for j in range(0, (self.coords.size(1))-1):
+            for j in range(0, (self.coords.size(1))- self.n_depot):
+                depot = self.nearest_depot[i,0,j].long()
                 dist_to_next = numpy.sqrt(pow(self.coords[i,j+1,0]-self.coords[i,self.prev_a[i],0],2)+pow(self.coords[i,j+1,1]-self.coords[i,self.prev_a[i],1],2)) 
-                dist_next_to_depot = numpy.sqrt(pow(self.coords[i,j+1,0]-self.coords[i,0,0],2)+pow(self.coords[i,j+1,1]-self.coords[i,0,1],2)) 
+                dist_next_to_depot = numpy.sqrt(pow(self.coords[i,j+1,0]-self.coords[i,depot,0],2)+pow(self.coords[i,j+1,1]-self.coords[i,depot,1],2)) 
                 dist[i, 0, j] = dist_to_next + dist_next_to_depot
         
         e_F =  p_prop * (dist/(20*v_max))
@@ -172,17 +172,22 @@ class StateCVRP(NamedTuple):
         e_h = torch.zeros(self.coords.size(0), 1)
         for i in range(self.coords.size(0)):
             dist[i, 0] = numpy.sqrt(pow(self.coords[i,selected[i],0]-self.coords[i,self.prev_a[i],0],2)+pow(self.coords[i,selected[i],1]-self.coords[i,self.prev_a[i],1],2))
-            if (selected[i] != 0) : e_h[i, 0] = self.demand[i, selected[i]-1] #* ((eta * p_trans) / (d_UAV + (h_UAV ** 2))) 
+            if (selected[i] >= self.n_depot) : e_h[i, 0] = self.demand[i, selected[i]- self.n_depot] #* ((eta * p_trans) / (d_UAV + (h_UAV ** 2))) 
             else : e_h[i, 0] = 0
         
         e_F =  p_prop * (dist/(20*v_max))
         return e_F + e_h    
     
-    def calc_nearest_depot(self):
-        nearest_depot = torch.zeros(self.coords.size(0), 1, self.coords.size(1) - self.n_depot)
-        print('torch.sub ',torch.sub(self.coords[:, (self.n_depot -1):,0],self.coords[:, 0,0])) 
-        dist = numpy.sqrt((torch.sub(self.coords[:, (self.n_depot -1):,0],self.coords[:, 0,0])) **2+(torch.sub(self.coords[:, (self.n_depot -1):,1],elf.coords[:, 0,1])) **2)
-        print('dist size',dist.size(),dist[0])
+    @staticmethod
+    def calc_nearest_depot(coords, n_depot):
+        nearest_depot = torch.zeros(coords.size(0), 1, coords.size(1) - n_depot)
+        dist_to_depots = torch.zeros(coords.size(0), n_depot, coords.size(1) - n_depot)
+        for i in range(0,n_depot-1):
+            for j in range(n_depot, coords.size(1)):
+                dist_to_depots[:,i,j - n_depot] = torch.sub(coords[:,j,0],coords[:,i,0])
 
-    
+        for i in range(coords.size(0)):
+            nearest_depot[i] = torch.min(dist_to_depots[i],0).indices
+        return nearest_depot
+
     

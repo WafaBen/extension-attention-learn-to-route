@@ -153,7 +153,7 @@ def make_instance(args):
 
 class VRPDataset(Dataset):
     
-    def __init__(self, filename=None, size=50, num_samples=1000000, offset=0, distribution=None, n_depots=3):
+    def __init__(self, filename=None, size=50, num_samples=1000000, offset=0, distribution=None, n_depots=2):
         super(VRPDataset, self).__init__()
         self.data_set = []
         if filename is not None:

@@ -226,7 +226,6 @@ class AttentionModel(nn.Module):
         outputs = []
         sequences = []
         
-        print('input*******************', input)
         state = self.problem.make_state(input)
         # Compute keys, values for the glimpse and keys for the logits once as they can be reused in every step
         fixed = self._precompute(embeddings)
