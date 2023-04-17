@@ -102,12 +102,10 @@ class StateCVRP(NamedTuple):
         lengths = self.lengths + (cur_coord - self.cur_coord).norm(p=2, dim=-1)  # (batch_dim, 1)
 
         # Increase capacity if depot is not visited, otherwise set to 0
-        used_capacity = (self.used_capacity + self.e_U(selected=selected)) * (prev_a != 0).float()
+        used_capacity = (self.used_capacity + self.e_U(selected=selected)) * (prev_a >= self.n_depot).float()
         if self.visited_.dtype == torch.uint8:
             # Note: here we do not subtract one as we have to scatter so the first column allows scattering depot
             # Add one dimension since we write a single value
-            print('prev size',prev_a[:, :, None].size())
-            print('self.visited_',self.visited_.size())
             visited_ = self.visited_.scatter(-1, prev_a[:, :, None], 1)
         else:
             # This works, will not set anything if prev_a -1 == -1 (depot)
@@ -134,9 +132,8 @@ class StateCVRP(NamedTuple):
         Forbids to visit depot twice in a row, unless all nodes have been visited
         :return:
         """
-        print('self.visited_',self.visited_.size())
         if self.visited_.dtype == torch.uint8:
-            visited_loc = self.visited_[:, :, 1:]
+            visited_loc = self.visited_[:, :, self.n_depot:]
         else:
             visited_loc = mask_long2bool(self.visited_, n=self.demand.size(-1))
 
@@ -144,8 +141,6 @@ class StateCVRP(NamedTuple):
         energ = self.e_S()
         exceeds_cap= ((energ + self.used_capacity[:, :, None]) > self.VEHICLE_CAPACITY)
         # Nodes that cannot be visited are already visited or too much demand to be served now
-        print('exceeds_cap', exceeds_cap.size())
-        print('visited_loc',visited_loc.size())
         mask_loc = visited_loc.to(exceeds_cap.dtype) | exceeds_cap # energy constraint 
         # Cannot visit the depot if just visited and still unserved nodes
         mask_depot = ((self.prev_a < self.n_depot) & ((mask_loc == 0).int().sum(-1) > 0)).repeat(1,self.n_depot)
