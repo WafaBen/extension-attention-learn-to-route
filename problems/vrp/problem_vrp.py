@@ -20,25 +20,31 @@ class CVRP(object):
 
     @staticmethod
     def get_costs(dataset, pi): 
+        n_depot = dataset['depot'].size()[1]
         batch_size, graph_size = dataset['demand'].size()
         # Check that tours are valid, i.e. contain 0 to n -1
         sorted_pi = pi.data.sort(1)[0]
 
         # Sorting it should give all zeros at front and then 1...n
         assert (
-            torch.arange(1, graph_size + 1, out=pi.data.new()).view(1, -1).expand(batch_size, graph_size) ==
+            torch.arange(n_depot, graph_size + n_depot, out=pi.data.new()).view(1, -1).expand(batch_size, graph_size) ==
             sorted_pi[:, -graph_size:]
-        ).all() and (sorted_pi[:, :-graph_size] == 0).all(), "Invalid tour"
+        ).all() and (sorted_pi[:, :-graph_size] <= n_depot).all(), "Invalid tour"
         
         # Gather dataset in order of tour
-        loc_with_depot = torch.cat((dataset['depot'][:, None, :], dataset['loc']), 1)
+        loc_with_depot = torch.cat((dataset['depot'], dataset['loc']), 1)
         d = loc_with_depot.gather(1, pi[..., None].expand(*pi.size(), loc_with_depot.size(-1)))
-
+        
+        nearest_depot = StateCVRP.calc_nearest_depot(coords = d[:,-1], n_depot = n_depot)
+        print('nearest depot size :', torch.squeeze(nearest_depot), torch.squeeze(nearest_depot).size())
+        indices = torch.index_select(d[:,-1],1,nearest_depot)
+        #torch.sub(d[:, -1], dataset['depot'][:, nearest_depot[:, d[:]]])
+        print('--------------------indices size :', indices.size(), indices)
         # Length is distance (L2-norm of difference) of each next location to its prev and of first and last to depot
         return (
             (d[:, 1:] - d[:, :-1]).norm(p=2, dim=2).sum(1)
-            + (d[:, 0] - dataset['depot']).norm(p=2, dim=1)  # Depot to first
-            + (d[:, -1] - dataset['depot']).norm(p=2, dim=1)  # Last to depot, will be 0 if depot is last
+            + (d[:, 0] - dataset['depot'][:,0]).norm(p=2, dim=1)  # Depot to first 
+            + (d[:, -1] - dataset['depot'][:, nearest_depot[:, d[:]]]).norm(p=2, dim=1)  # Last to depot, will be 0 if depot is last
         ), None
                        
 
@@ -142,8 +148,9 @@ class SDVRP(object):
 def make_instance(args):
     depot, loc, demand, capacity, *args = args
     grid_size = 1
-    if len(args) > 0:
-        depot_types, customer_types, grid_size = args
+    
+    #if len(args) > 0:
+        #depot_types, customer_types, grid_size = args
     return {
         'loc': torch.tensor(loc, dtype=torch.float) / grid_size,
         'demand': torch.tensor(demand, dtype=torch.float) / capacity,
@@ -153,7 +160,7 @@ def make_instance(args):
 
 class VRPDataset(Dataset):
     
-    def __init__(self, filename=None, size=50, num_samples=1000000, offset=0, distribution=None, n_depots=2):
+    def __init__(self, filename=None, size=50, num_samples=10000, offset=0, distribution=None, n_depots=2):
         super(VRPDataset, self).__init__()
         self.data_set = []
         if filename is not None:
@@ -182,9 +189,8 @@ class VRPDataset(Dataset):
                     'loc': torch.FloatTensor(size, 2).uniform_(0, 1),
                     # Uniform 1 - 9, scaled by capacities
                     'demand': (torch.FloatTensor(size).uniform_(0, 9).int() + 1).float()/ CAPACITIES[size],
-                    'depot': (torch.FloatTensor(n_depots, 2).uniform_(0, 1)),
+                    'depot': torch.FloatTensor(n_depots, 2).uniform_(0, 1),
                     'depot_cap': np.random.randint(2, 8, size=(1, n_depots)),# depots capacities
-                    'n_depot': torch.tensor(data = n_depots),
                 }
                 for i in range(num_samples)
             ]
