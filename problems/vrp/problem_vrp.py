@@ -35,16 +35,23 @@ class CVRP(object):
         loc_with_depot = torch.cat((dataset['depot'], dataset['loc']), 1)
         d = loc_with_depot.gather(1, pi[..., None].expand(*pi.size(), loc_with_depot.size(-1)))
         
-        nearest_depot = StateCVRP.calc_nearest_depot(coords = d[:,-1], n_depot = n_depot)
-        print('nearest depot size :', torch.squeeze(nearest_depot), torch.squeeze(nearest_depot).size())
-        indices = torch.index_select(d[:,-1],1,nearest_depot)
-        #torch.sub(d[:, -1], dataset['depot'][:, nearest_depot[:, d[:]]])
-        print('--------------------indices size :', indices.size(), indices)
+        # Calculate nearest depot of the last visited node, if it's a depot than it's its self and the dist will be 0
+        coords = d[:,-1]
+        indices = torch.zeros(coords.size(0))
+        dist_to_depots = torch.zeros(coords.size(0), n_depot)
+        for i in range(0,n_depot):
+            dist_to_depots[:,i] = torch.sqrt(torch.square(torch.sub(coords[:,0],dataset['depot'][:,i,0]))+torch.square(torch.sub(coords[:,0],dataset['depot'][:,i,1])))
+
+        for i in range(coords.size(0)):
+            indices[i] = torch.min(dist_to_depots[i],0).indices
+        
+        # 
+        nearest_depot = torch.squeeze(torch.index_select(dataset['depot'][:],1,indices.to(torch.int32))[:,:1])
         # Length is distance (L2-norm of difference) of each next location to its prev and of first and last to depot
         return (
             (d[:, 1:] - d[:, :-1]).norm(p=2, dim=2).sum(1)
             + (d[:, 0] - dataset['depot'][:,0]).norm(p=2, dim=1)  # Depot to first 
-            + (d[:, -1] - dataset['depot'][:, nearest_depot[:, d[:]]]).norm(p=2, dim=1)  # Last to depot, will be 0 if depot is last
+            + (torch.sub(d[:, -1], nearest_depot)).norm(p=2, dim=1)  # Last to depot, will be 0 if depot is last
         ), None
                        
 

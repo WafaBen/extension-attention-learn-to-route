@@ -11,6 +11,8 @@ from nets.attention_model import set_decode_type
 from utils.log_utils import log_values
 from utils import move_to
 
+from openpyxl import load_workbook
+import numpy as np
 
 def get_inner_model(model):
     return model.module if isinstance(model, DataParallel) else model
@@ -114,6 +116,27 @@ def train_epoch(model, optimizer, baseline, lr_scheduler, epoch, val_dataset, pr
             os.path.join(opts.save_dir, 'epoch-{}.pt'.format(epoch))
         )
     avg_reward = validate(model, val_dataset, opts)
+
+    #Saving to an excel sheet
+    # set file path
+    filepath = "./epoch_validation-cost.xlsx"
+
+    # load demo.xlsx
+    wb = load_workbook(filepath)
+
+    # get active sheet
+    sheet = wb.active
+
+    # data
+    print('to excel', epoch, avg_reward.numpy(), avg_reward.numpy().size)
+    data = [(epoch, avg_reward.numpy().item())]
+
+    # append all rows
+    for row in data:
+        sheet.append(row)
+
+    # save workbook
+    wb.save(filepath)
 
     if not opts.no_tensorboard:
         tb_logger.log_value('val_avg_reward', avg_reward, step)

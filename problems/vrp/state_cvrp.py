@@ -187,7 +187,7 @@ class StateCVRP(NamedTuple):
         dist_to_depots = torch.zeros(coords.size(0), n_depot, coords.size(1) - n_depot)
         for i in range(0,n_depot-1):
             for j in range(n_depot, coords.size(1)):
-                dist_to_depots[:,i,j - n_depot] = torch.sub(coords[:,j,0],coords[:,i,0])
+                dist_to_depots[:,i,j - n_depot] = torch.sqrt(torch.square(torch.sub(coords[:,j,0],coords[:,i,0]))+torch.square(torch.sub(coords[:,j,1],coords[:,i,1])))
 
         for i in range(coords.size(0)):
             nearest_depot[i] = torch.min(dist_to_depots[i],0).indices
