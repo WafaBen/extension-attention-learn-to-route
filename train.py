@@ -119,24 +119,24 @@ def train_epoch(model, optimizer, baseline, lr_scheduler, epoch, val_dataset, pr
 
     #Saving to an excel sheet
     # set file path
-    filepath = "./epoch_validation-cost.xlsx"
+    #filepath = "./epoch_validation-cost.xlsx"
 
     # load demo.xlsx
-    wb = load_workbook(filepath)
+    #wb = load_workbook(filepath)
 
     # get active sheet
-    sheet = wb.active
+    #sheet = wb.active
 
     # data
-    print('to excel', epoch, avg_reward.numpy(), avg_reward.numpy().size)
-    data = [(epoch, avg_reward.numpy().item())]
+    #print('to excel', epoch, avg_reward.numpy(), avg_reward.numpy().size)
+    #data = [(epoch, avg_reward.numpy().item())]
 
     # append all rows
-    for row in data:
-        sheet.append(row)
+    #for row in data:
+        #sheet.append(row)
 
     # save workbook
-    wb.save(filepath)
+    #wb.save(filepath)
 
     if not opts.no_tensorboard:
         tb_logger.log_value('val_avg_reward', avg_reward, step)

@@ -79,7 +79,7 @@ class StateCVRP(NamedTuple):
                 torch.zeros(
                     batch_size, 1, n_loc + depot.size(1),
                     dtype=torch.uint8, device=loc.device
-                )
+                )  
                 if visited_dtype == torch.uint8
                 else torch.zeros(batch_size, 1, (n_loc + 63) // 64, dtype=torch.int64, device=loc.device)  # Ceil
             ),
@@ -151,7 +151,9 @@ class StateCVRP(NamedTuple):
         mask_loc = visited_loc.to(exceeds_cap.dtype) | exceeds_cap # energy constraint 
         # Cannot visit the depot if just visited and still unserved nodes
         mask_depot = ((self.prev_a < self.n_depot) & ((mask_loc == 0).int().sum(-1) > 0)).repeat(1,self.n_depot)
-        
+        #print('-----------mask loc---', self.n_depot) # , mask_loc[:10]
+        #print('\n-----------mask depot-----', mask_depot[:10])
+        #print('\n---------------mask-----',torch.cat((mask_depot[:, None, :], mask_loc), -1)[:10])
         return torch.cat((mask_depot[:, None, :], mask_loc), -1)
 
     def construct_solutions(self, actions):

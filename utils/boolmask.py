@@ -50,6 +50,7 @@ def mask_long2bool(mask, n=None):
 
 
 def mask_long_scatter(mask, values, check_unset=True):
+    print('******mask_long_scatter', check_unset)
     """
     Sets values in mask in dimension -1 with arbitrary batch dimensions
     If values contains -1, nothing is set

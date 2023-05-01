@@ -21,7 +21,8 @@ def generate_vrp_data(dataset_size, vrp_size, n_depots):
         100: 20.
     }
     return list(zip( # [[depot location, node locations, demands, capacity], [depot location, node locations, demands, capacity], ...etc]
-        np.random.uniform(size=(dataset_size, n_depots, 2)).tolist(),#depots
+        #np.random.uniform(size=(dataset_size, n_depots, 2)).tolist(),#depots
+        np.full([dataset_size,3,2] , [[1000/3000,500/3000],[1000/3000,2500/3000],[2000/3000,1500/3000]]).tolist(), #fix positions for depots
         np.random.uniform(size=(dataset_size, vrp_size, 2)).tolist(),  # Node locations: location is 2D in a graph of vrp_size nodes in a dataset of dataset_size graphs
         np.random.randint(1, 10, size=(dataset_size, vrp_size)).tolist(),  # Demand, uniform integer 1 ... 9: demand of each node in each graph -> it has to be uniform according to vehicle capacity
         np.full(dataset_size, CAPACITIES[vrp_size]).tolist(),  # Capacity, same for whole dataset
