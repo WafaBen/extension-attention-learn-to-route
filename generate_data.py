@@ -10,8 +10,10 @@ def generate_tsp_data(dataset_size, tsp_size):
 
 def generate_vrp_data(dataset_size, vrp_size, n_depots):
     charge_speed_list = [1, 4, 5, 2, 7]
+    depots_loc = [[1000/3000,500/3000],[1000/3000, 1500/3000], [1000/3000,2500/3000],[2000/3000,500/3000], [2000/3000,1500/3000], [2000/3000, 2500/3000]]
     CAPACITIES = {
         8:20,  
+        10: 20,
         12:20,
         16:20,
         20:20.,
@@ -22,7 +24,7 @@ def generate_vrp_data(dataset_size, vrp_size, n_depots):
     }
     return list(zip( # [[depot location, node locations, demands, capacity], [depot location, node locations, demands, capacity], ...etc]
         #np.random.uniform(size=(dataset_size, n_depots, 2)).tolist(),#depots
-        np.full([dataset_size,3,2] , [[1000/3000,500/3000],[1000/3000,2500/3000],[2000/3000,1500/3000]]).tolist(), #fix positions for depots
+        np.full([dataset_size,3,2] ,  random.choices(depots_loc, k=3) ).tolist(), #random positions for 3 depots
         np.random.uniform(size=(dataset_size, vrp_size, 2)).tolist(),  # Node locations: location is 2D in a graph of vrp_size nodes in a dataset of dataset_size graphs
         np.random.randint(1, 10, size=(dataset_size, vrp_size)).tolist(),  # Demand, uniform integer 1 ... 9: demand of each node in each graph -> it has to be uniform according to vehicle capacity
         np.full(dataset_size, CAPACITIES[vrp_size]).tolist(),  # Capacity, same for whole dataset

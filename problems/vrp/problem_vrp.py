@@ -48,7 +48,6 @@ class CVRP(object):
         indices = indices.to(torch.int64)
         nearest_depot = torch.squeeze(torch.index_select(dataset['depot'][:],1,indices)[:,:1])
         pi = torch.cat((pi, indices[:, None]), 1)
-        print("chemin------------------------------------", pi[:10])
         # Length is distance (L2-norm of difference) of each next location to its prev and of first and last to depot
         return (
             (d[:, 1:] - d[:, :-1]).norm(p=2, dim=2).sum(1)
@@ -168,6 +167,8 @@ def make_instance(args):
 
 
 class VRPDataset(Dataset):
+
+    depots_loc = [[1000/3000,500/3000],[1000/3000, 1500/3000], [1000/3000,2500/3000],[2000/3000,500/3000], [2000/3000,1500/3000], [2000/3000, 2500/3000]]
     
     def __init__(self, filename=None, size=50, num_samples=10000, offset=0, distribution=None, n_depots=3):
         super(VRPDataset, self).__init__()
@@ -184,6 +185,7 @@ class VRPDataset(Dataset):
             # From VRP with RL paper https://arxiv.org/abs/1802.04240
             CAPACITIES = {
                 8:20,
+                10:20,
                 12:20,
                 16:20,
                 20:20.,
@@ -198,14 +200,14 @@ class VRPDataset(Dataset):
                     'loc': torch.FloatTensor(size, 2).uniform_(0, 1),
                     # Uniform 1 - 9, scaled by capacities
                     'demand': (torch.FloatTensor(size).uniform_(0, 9).int() + 1).float()/ CAPACITIES[size],
-                    'depot': torch.FloatTensor([[1000/3000,500/3000],[1000/3000,2500/3000],[2000/3000,1500/3000]]), #torch.FloatTensor(n_depots, 2).uniform_(0, 1),
+                    'depot':  torch.Tensor(random.choices(self.depots_loc, k=3)), #torch.FloatTensor(n_depots, 2).uniform_(0, 1),
                     'depot_cap': np.random.randint(2, 8, size=(1, n_depots)),# depots capacities
                 }
                 for i in range(num_samples)
             ]
 
         self.size = len(self.data)
-
+    
     def __len__(self):
         return self.size
 

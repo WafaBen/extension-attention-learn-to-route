@@ -1,10 +1,11 @@
 {
  "problem": "cvrp",
  "graph_size": 20,
- "batch_size": 128,
- "epoch_size": 128,
+ "batch_size": 256,
+ "epoch_size": 12800,
  "val_size": 100,
  "val_dataset": "data/vrp/vrp20_validation_seed4321.pkl",
+ "n_depots": 3,
  "model": "attention",
  "embedding_dim": 128,
  "hidden_dim": 128,
@@ -15,7 +16,7 @@
  "lr_critic": 0.0001,
  "lr_decay": 1.0,
  "eval_only": false,
- "n_epochs": 1000,
+ "n_epochs": 500,
  "seed": 1234,
  "max_grad_norm": 1.0,
  "no_cuda": false,
@@ -29,7 +30,7 @@
  "data_distribution": null,
  "log_step": 50,
  "log_dir": "logs",
- "run_name": "vrp20_rollout_20230329T105331",
+ "run_name": "vrp20_rollout_20230522T095212",
  "output_dir": "outputs",
  "epoch_start": 0,
  "checkpoint_epochs": 1,
@@ -38,5 +39,5 @@
  "no_tensorboard": false,
  "no_progress_bar": false,
  "use_cuda": false,
- "save_dir": "outputs\\cvrp_20\\vrp20_rollout_20230329T105331"
+ "save_dir": "outputs\\cvrp_20\\vrp20_rollout_20230522T095212"
 }

@@ -4,12 +4,18 @@ from typing import NamedTuple
 from utils.boolmask import mask_long2bool, mask_long_scatter
 
 v_max = 10
-p_prop = 39
-p_trans = 37
-h_UAV = 100
-eta = 1
+#p_prop = 39
+#p_trans = 37
+#h_UAV = 100
+#eta = 1
 d_UAV = 0
 t_H = 5
+
+h_UAV = 50
+p_prop = 30 #39
+p_trans = 15 #37
+eta = 0.8
+
 
 class StateCVRP(NamedTuple):
     # Fixed input
@@ -31,6 +37,7 @@ class StateCVRP(NamedTuple):
 
 
     VEHICLE_CAPACITY = 1  # Hardcoded
+    drone_capacity = 20
 
     @property
     def visited(self):
@@ -168,7 +175,7 @@ class StateCVRP(NamedTuple):
                 dist_next_to_depot = numpy.sqrt(pow(self.coords[i,j+1,0]-self.coords[i,depot,0],2)+pow(self.coords[i,j+1,1]-self.coords[i,depot,1],2)) 
                 dist[i, 0, j] = dist_to_next + dist_next_to_depot
         
-        e_F =  p_prop * (dist/(20*v_max))
+        e_F =  p_prop * (dist/(self.drone_capacity*v_max))
         e_h = self.demand[self.ids, :] # * ((eta * p_trans) / (d_UAV + (h_UAV ** 2)))
         return e_F + e_h
 
@@ -180,7 +187,7 @@ class StateCVRP(NamedTuple):
             if (selected[i] >= self.n_depot) : e_h[i, 0] = self.demand[i, selected[i]- self.n_depot] #* ((eta * p_trans) / (d_UAV + (h_UAV ** 2))) 
             else : e_h[i, 0] = 0
         
-        e_F =  p_prop * (dist/(20*v_max))
+        e_F =  p_prop * (dist/(self.drone_capacity*v_max))
         return e_F + e_h    
     
     @staticmethod
