@@ -170,7 +170,7 @@ class VRPDataset(Dataset):
 
     depots_loc = [[1000/3000,500/3000],[1000/3000, 1500/3000], [1000/3000,2500/3000],[2000/3000,500/3000], [2000/3000,1500/3000], [2000/3000, 2500/3000]]
     
-    def __init__(self, filename=None, size=50, num_samples=10000, offset=0, distribution=None, n_depots=3):
+    def __init__(self, filename=None, size=50, num_samples=1000000, offset=0, distribution=None, n_depots=3):
         super(VRPDataset, self).__init__()
         self.data_set = []
         if filename is not None:
